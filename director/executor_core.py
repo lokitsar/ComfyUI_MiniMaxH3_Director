@@ -298,7 +298,7 @@ def execute_director_plan_core(
     if mp4_run_dir is not None:
         reports.append(f"Segment mp4 export dir: {mp4_run_dir}")
     if clear_vram_between_segments:
-        reports.append("VRAM: 段间清理显存已开启。")
+        reports.append("VRAM: cleanup between segments is enabled.")
     if audio_mode == AUDIO_MODE_MUTE:
         reports.append("Audio: muted — skip audio VAE decode, silent AUDIO output.")
     elif audio_mode == AUDIO_MODE_SOURCE:
@@ -419,9 +419,9 @@ def execute_director_plan_core(
         if continuity_active:
             if prev_idx in passthrough_indices:
                 raise ValueError(
-                    f"段间连贯：片段 #{seg.index + 1} 的前一段 #{prev_idx + 1} "
-                    "是源视频透传（未采样/无有效缓存），不能作为 motion context。"
-                    "请先运行该段，或将其纳入「选择运行」。"
+                    f"Segment continuity: previous segment #{prev_idx + 1} for segment #{seg.index + 1} "
+                    "was passed through from the source video without sampling or a valid cache, so it "
+                    "cannot provide motion context. Render that segment first or include it in Run Selection."
                 )
             prev_tail = resolve_prev_segment_output(
                 plan, all_segments, seg.index, completed_outputs, node_id
@@ -1099,13 +1099,13 @@ def execute_director_plan_core(
         reports.append(
             "Passthrough (not sampled) segment(s) "
             f"{[i + 1 for i in passthrough_indices]} — run selection is honored; "
-            "unselected gaps filled from cache/source for「全部导出」."
+            "unselected gaps filled from cache/source for Export All."
         )
     if skipped_no_cache:
         reports.append(
             "Skipped segment(s) with no cache "
-            f"{skipped_no_cache} — omitted from「全部导出」merge "
-            "(勾选重跑或先全跑可补上)."
+            f"{skipped_no_cache} — omitted from the Export All merge "
+            "(select and rerun those segments, or render the full timeline first)."
         )
 
     if not output_chunks and not segment_outputs:

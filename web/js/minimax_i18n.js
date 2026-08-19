@@ -1,6 +1,8 @@
 /** MiniMax H3 Director UI i18n (zh / en) with localStorage persistence. */
 
-export const LOCALE_STORAGE_KEY = "mmx_director_ui_locale";
+// Version the key so users of the upstream Chinese-default build receive the
+// English-first default once, while subsequent language choices still persist.
+export const LOCALE_STORAGE_KEY = "mmx_director_ui_locale_v2";
 
 const ZH = {
     "toolbar.addRefGroup": "添加素材组",
@@ -793,12 +795,7 @@ let _locale = null;
 const _listeners = new Set();
 
 function detectDefaultLocale() {
-    try {
-        const nav = (typeof navigator !== "undefined" && (navigator.language || navigator.userLanguage)) || "zh";
-        return String(nav).toLowerCase().startsWith("zh") ? "zh" : "en";
-    } catch {
-        return "zh";
-    }
+    return "en";
 }
 
 export function getLocale() {
