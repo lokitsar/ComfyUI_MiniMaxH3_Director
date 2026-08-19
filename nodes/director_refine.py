@@ -40,9 +40,9 @@ class MiniMaxH3DirectorRefine:
                     {
                         "default": "refine",
                         "tooltip": (
-                            "refine = 同分辨率二采（精修）。"
-                            "upscale = 先放大到目标画布再二采。"
-                            "latent_upscale = 只放大 H3 latent，不再二采。"
+                            "refine = second sampling pass at the same resolution. "
+                            "upscale = enlarge to the target canvas, then run a second sampling pass. "
+                            "latent_upscale = enlarge the H3 latent without another sampling pass."
                         ),
                     },
                 ),
@@ -51,12 +51,12 @@ class MiniMaxH3DirectorRefine:
                     {
                         "default": "h3_latent",
                         "tooltip": (
-                            "仅 mode=upscale。"
-                            "h3_latent = 先按目标画布放大 H3 视频 latent，再二采"
-                            "（下方选 3D 权重）。"
-                            "lanczos = 像素插值；可另接 upscale_model（RealESRGAN 等）。"
+                            "Used only when mode=upscale. "
+                            "h3_latent enlarges the H3 video latent to the target canvas before second-pass sampling; "
+                            "select the 3D weights below. lanczos uses pixel interpolation and may use an optional "
+                            "upscale_model such as RealESRGAN. "
                             "nvidia_rtx_vsr = NVIDIA RTX Video Super Resolution"
-                            "（需 nvidia-vfx + NVIDIA GPU）。"
+                            " (requires nvidia-vfx and an NVIDIA GPU)."
                         ),
                     },
                 ),
@@ -64,10 +64,10 @@ class MiniMaxH3DirectorRefine:
                     list_h3_latent_upscale_models(),
                     {
                         "tooltip": (
-                            "H3 3D latent 放大权重。"
-                            "放到 ComfyUI/models/latent_upscale_models/，"
-                            "文件名含 3d（如 minimax_h3_latent_upscaler_3d_*.safetensors）。"
-                            "mode=latent_upscale，或 upscale + h3_latent 时使用。"
+                            "H3 3D latent-upscaler weights. Place them in "
+                            "ComfyUI/models/latent_upscale_models/. The filename should contain 3d, for example "
+                            "minimax_h3_latent_upscaler_3d_*.safetensors. Used by latent_upscale and "
+                            "upscale + h3_latent modes."
                         ),
                     },
                 ),
@@ -76,8 +76,8 @@ class MiniMaxH3DirectorRefine:
                     {
                         "default": DEFAULT_REFINE_SIGMA_SAMPLER,
                         "tooltip": (
-                            "二采采样器。海螺案例用 euler；"
-                            "BasicScheduler 高质量二采常用 res_multistep。"
+                            "Sampler for the second pass. MiniMax examples use euler; high-quality "
+                            "BasicScheduler refinement commonly uses res_multistep."
                         ),
                     },
                 ),
@@ -88,9 +88,8 @@ class MiniMaxH3DirectorRefine:
                         "min": 1,
                         "max": MAX_REFINE_PASSES,
                         "tooltip": (
-                            "精修次数。1 = 一次二采。"
-                            "upscale 时只有第 1 次放大，之后都是同分辨率精修。"
-                            "latent_upscale 不二采，此值无效。"
+                            "Number of refinement passes. 1 means one second pass. Upscale happens only on the "
+                            "first pass; later passes refine at the same resolution. Ignored by latent_upscale."
                         ),
                     },
                 ),
@@ -100,9 +99,8 @@ class MiniMaxH3DirectorRefine:
                     "MODEL",
                     {
                         "tooltip": (
-                            "Second-pass UNET (二采模型)。"
-                            "不接则用导演台主模型。"
-                            "适合一采挂 Turbo LoRA、二采卸掉或换另一套。"
+                            "Optional second-pass UNET. When unconnected, the Director's main model is used. "
+                            "This permits Turbo LoRA on the first pass and a clean or alternate model for refinement."
                         ),
                     },
                 ),
@@ -111,10 +109,9 @@ class MiniMaxH3DirectorRefine:
                     {
                         "forceInput": True,
                         "tooltip": (
-                            "二采噪声表。接 Comfy 自带 BasicScheduler 或 ManualSigmas。"
-                            "mode=refine / upscale 时必须接线。"
-                            "BasicScheduler 请接和二采相同的 MODEL（导演台主模型或 refine_model）。"
-                            "H3 的 SigmaShift 仍由 Refine 内部套上。"
+                            "Sigma schedule for second-pass sampling. Connect BasicScheduler or ManualSigmas. "
+                            "Required for refine and upscale modes. BasicScheduler must use the same MODEL as the "
+                            "second pass (the Director model or refine_model). Refine applies H3 SigmaShift internally."
                         ),
                     },
                 ),
@@ -122,9 +119,9 @@ class MiniMaxH3DirectorRefine:
                     "UPSCALE_MODEL",
                     {
                         "tooltip": (
-                            "可选。用「加载放大模型」接入，例如 RealESRGAN_x2plus。"
-                            "仅 mode=upscale 且 upscale_method=lanczos 时使用。"
-                            "不接则纯 lanczos 插值。选 nvidia_rtx_vsr / h3_latent 时忽略此口。"
+                            "Optional upscale model, such as RealESRGAN_x2plus. Used only when mode=upscale and "
+                            "upscale_method=lanczos. Without it, Lanczos interpolation is used. Ignored by "
+                            "nvidia_rtx_vsr and h3_latent."
                         ),
                     },
                 ),
@@ -132,7 +129,7 @@ class MiniMaxH3DirectorRefine:
                     list(SEED_MODES),
                     {
                         "default": "inherit",
-                        "tooltip": "inherit = 用导演台 seed；offset = 每轮 seed+1、+2…。",
+                        "tooltip": "inherit uses the Director seed; offset adds +1, +2, and so on for each pass.",
                     },
                 ),
                 "aspect_ratio": (
@@ -140,11 +137,10 @@ class MiniMaxH3DirectorRefine:
                     {
                         "default": FOLLOW_DIRECTOR_ASPECT,
                         "tooltip": (
-                            "放大目标画布，算法同导演台「输出分辨率」。"
-                            "导演台是一采分辨率（例如 0.4 MP），这里是放大后的目标"
-                            "（例如 1.0 MP）。跟随导演台：按导演台画布比例推 720P 档。"
-                            "比例预设：配合百万像素。"
-                            "自定义：直接填宽高（对齐 ×32）。"
+                            "Target upscale canvas, resolved like the Director output resolution. The Director "
+                            "controls first-pass resolution; this controls the enlarged target. Follow Director "
+                            "uses the Director aspect at roughly the 720p tier. Aspect presets use megapixels; "
+                            "Custom uses width and height aligned to 32."
                         ),
                     },
                 ),
@@ -156,8 +152,8 @@ class MiniMaxH3DirectorRefine:
                         "max": 16.0,
                         "step": 0.1,
                         "tooltip": (
-                            "百万像素，同导演台 ResolutionSelector。"
-                            "1.0 MP 在 16:9 约为 1376×768（对齐 32）。仅比例预设时生效。"
+                            "Target megapixels for aspect presets. At 16:9, 1.0 MP is approximately 1376×768 "
+                            "after alignment to 32."
                         ),
                     },
                 ),
@@ -168,7 +164,7 @@ class MiniMaxH3DirectorRefine:
                         "min": 0,
                         "max": 8192,
                         "step": 32,
-                        "tooltip": "自定义宽度（×32）。仅「自定义」时生效。",
+                        "tooltip": "Custom width aligned to 32. Used only by the Custom aspect mode.",
                     },
                 ),
                 "height": (
@@ -178,7 +174,7 @@ class MiniMaxH3DirectorRefine:
                         "min": 0,
                         "max": 8192,
                         "step": 32,
-                        "tooltip": "自定义高度（×32）。仅「自定义」时生效。",
+                        "tooltip": "Custom height aligned to 32. Used only by the Custom aspect mode.",
                     },
                 ),
                 "skip_fl2v": (
@@ -186,9 +182,8 @@ class MiniMaxH3DirectorRefine:
                     {
                         "default": True,
                         "tooltip": (
-                            "跳过首尾帧（fl2v）镜头的二采/放大。"
-                            "二采会改画面，容易把钉死的首尾帧画飘；默认跳过以保护关键帧。"
-                            "关掉则 fl2v 也走精修 / latent 放大。"
+                            "Skip refinement/upscaling for FL2V shots. A second pass can alter locked endpoint "
+                            "frames, so this is enabled by default. Disable it to refine or latent-upscale FL2V shots."
                         ),
                     },
                 ),
